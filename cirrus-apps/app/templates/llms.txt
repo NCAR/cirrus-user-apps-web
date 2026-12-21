@@ -7,6 +7,7 @@
 Prefer the CIRRUS MCP server over scraping these pages. It provides platform information in a structured form.
 
 - MCP server (Streamable HTTP): {{ mcp_url }}
+- Setup instructions for agents: {{ base }}agent-setup/prompt.md
 {% endif %}
 ## Pages
 

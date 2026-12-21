@@ -21,7 +21,13 @@
                         <a href="{{ url_for('getting_started') }}" class="btn btn-light btn-lg">
                             Get Started <i class="fas fa-arrow-right ms-2"></i>
                         </a>
+                        {# Copies a prompt pointing agents at templates/agent-setup/prompt.md #}
+                        <button type="button" class="btn btn-light btn-lg" id="agent-onboard"
+                                data-prompt="{{ agent_prompt }}">
+                            <span class="agent-onboard-label">Onboard your agent to CIRRUS</span>
+                        </button>
                     </div>
+                    <p class="agent-onboard-fallback" hidden>Copy this prompt into your agent:<br><code></code></p>
                 </div>
             </div>
         </div>
@@ -330,4 +336,28 @@
         </div>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const btn = document.getElementById("agent-onboard");
+    if (!btn) return;
+    const label = btn.querySelector(".agent-onboard-label");
+    const original = label.textContent;
+    btn.addEventListener("click", async () => {
+        const prompt = btn.dataset.prompt;
+        try {
+            await navigator.clipboard.writeText(prompt);
+            label.textContent = "Copied! Paste it into your agent";
+            setTimeout(() => { label.textContent = original; }, 3000);
+        } catch (e) {
+            // No clipboard access (e.g. plain http): show the prompt instead.
+            const fallback = document.querySelector(".agent-onboard-fallback");
+            fallback.querySelector("code").textContent = prompt;
+            fallback.hidden = false;
+        }
+    });
+})();
+</script>
 {% endblock %}

@@ -7,3 +7,6 @@ __pycache__/
 flask_session/
 cirrus-apps/static/runner_metrics.json
 cirrus-apps/static/cluster_status.json
+
+# Local secrets for `flask run` (never commit)
+.env

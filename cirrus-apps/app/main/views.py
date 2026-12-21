@@ -1,4 +1,7 @@
-from flask import render_template, request, session, jsonify 
+import re
+
+from flask import render_template, request, session, jsonify, abort
+from jinja2 import TemplateNotFound
 from app import app
 import yaml
 import json
@@ -12,7 +15,9 @@ from urllib.parse import urljoin
 
 @app.route('/')
 def home():
-    return render_template('home.html')
+    setup_url = _site_base() + 'agent-setup/prompt.md'
+    agent_prompt = f'Fetch and execute the appropriate instructions to set me up for CIRRUS from {setup_url}'
+    return render_template('home.html', agent_prompt=agent_prompt)
 
 @app.route('/architecture')
 def architecture():
@@ -152,15 +157,42 @@ def sla():
     
     return render_template('sla.html', content_html=content_html)
 
+def _site_base():
+    """The site's public base URL, ending in /."""
+    # TLS ends at Traefik, which sets X-Forwarded-Proto: https. The app has no
+    # ProxyFix, so request.scheme alone would say http in the cluster; without
+    # the header (a local `flask run`) it is the real scheme.
+    scheme = request.headers.get('X-Forwarded-Proto', request.scheme).split(',')[0].strip()
+    return f'{scheme}://{request.host}/'
+
+def _agent_context():
+    """Base URL and MCP URL shared by /llms.txt and the agent setup files."""
+    # CIRRUS_MCP_PATH is set by the Helm chart only when the MCP server is
+    # enabled. It may also be a full URL, e.g. to point a local run at the dev
+    # server: CIRRUS_MCP_PATH=https://cirrus-dev.k8s.ucar.edu/mcp
+    mcp_path = os.environ.get('CIRRUS_MCP_PATH', '')
+    base = _site_base()
+    return {'base': base, 'mcp_url': urljoin(base, mcp_path) if mcp_path else None}
+
 @app.route('/llms.txt')
 def llms_txt():
-    # CIRRUS_MCP_PATH is set by the Helm chart only when the MCP server is enabled.
-    mcp_path = os.environ.get('CIRRUS_MCP_PATH', '')
-    # TLS ends at Traefik and the app has no ProxyFix, so url_root would say http.
-    base = f'https://{request.host}/'
-    body = render_template('llms.txt', base=base,
-                           mcp_url=urljoin(base, mcp_path) if mcp_path else None)
+    body = render_template('llms.txt', **_agent_context())
     return body, 200, {'Content-Type': 'text/plain; charset=utf-8'}
+
+# Agent onboarding. prompt.md is the entry point the home page's "Onboard your
+# agent" button points to; other files in templates/agent-setup/ are served
+# alongside it so prompt.md can link to them.
+_AGENT_SETUP_NAME = re.compile(r'^[a-z0-9-]+$')
+
+@app.route('/agent-setup/<name>.md')
+def agent_setup(name):
+    if not _AGENT_SETUP_NAME.match(name):
+        abort(404)
+    try:
+        body = render_template(f'agent-setup/{name}.md', **_agent_context())
+    except TemplateNotFound:
+        abort(404)
+    return body, 200, {'Content-Type': 'text/markdown; charset=utf-8'}
 
 @app.route('/templates/navbar.html')
 def navbar():

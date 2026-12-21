@@ -29,7 +29,7 @@ env:
 # CIRRUS MCP server (https://github.com/NCAR/cirrus-mcp), served at https://<webapp.tls.fqdn>/mcp
 # on the same Ingress and TLS certificate as the website.
 mcp:
-  enabled: false
+  enabled: true
   name: cirrus-mcp
   replicaCount: 2
   path: /mcp                              # the server serves its endpoint at /mcp itself; no rewrite
